@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Smart Occupancy Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <h1>Smart Occupancy Detection &amp; Alert System</h1>
+
+    <div class="container">
+        <img src="{{ url_for('video_feed') }}" width="720" alt="Live Feed">
+
+        <div class="count-box" id="countBox">
+            Current Occupancy: <span id="countValue">0</span>
+        </div>
+
+        <div class="status-row">
+            <span id="cameraStatus" class="badge">Camera: checking...</span>
+        </div>
+
+        <div class="history-panel">
+            <h3>Recent Alerts</h3>
+            <ul id="alertList"><li>No alerts yet.</li></ul>
+        </div>
+    </div>
+
+    <script>
+        async function updateCount() {
+            try {
+                const res = await fetch("/count");
+                const data = await res.json();
+                document.getElementById("countValue").textContent = data.count;
+
+                const countBox = document.getElementById("countBox");
+                countBox.classList.toggle("alert", data.count > data.threshold);
+
+                const camStatus = document.getElementById("cameraStatus");
+                camStatus.textContent = "Camera: " + (data.camera_ok ? "OK" : "Disconnected");
+                camStatus.classList.toggle("badge-bad", !data.camera_ok);
+                camStatus.classList.toggle("badge-good", data.camera_ok);
+            } catch (err) {
+                console.error("Error fetching count:", err);
+            }
+        }
+
+        async function updateHistory() {
+            try {
+                const res = await fetch("/history");
+                const alerts = await res.json();
+                const list = document.getElementById("alertList");
+
+                if (alerts.length === 0) {
+                    list.innerHTML = "<li>No alerts yet.</li>";
+                    return;
+                }
+                list.innerHTML = alerts
+                    .map(a => `<li>${a.timestamp} — count: ${a.count}</li>`)
+                    .join("");
+            } catch (err) {
+                console.error("Error fetching history:", err);
+            }
+        }
+
+        setInterval(updateCount, 1000);
+        setInterval(updateHistory, 10000);
+        updateCount();
+        updateHistory();
+    </script>
+</body>
+</html>
